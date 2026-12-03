@@ -33,6 +33,7 @@ instance_groups:
         password: <!{meta.vault}/users/blacksmith:password!>
         releases:
         - name: patroni-forge
+          sha1: sha256:0b016a6865bf0aec264e53cf2394bd9713908f42708f5086eea49c6d8d217457
           url: https://github.com/blacksmith-community/patroni-forge-boshrelease/releases/download/v0.1.0/patroni-forge-0.1.0.tgz
           version: 0.1.0
         stemcells:
@@ -354,6 +355,7 @@ releases:
   url: https://bosh.io/d/github.com/cloudfoundry/bosh-dns-aliases-release?v=0.0.4
   version: 0.0.4
 - name: patroni-forge
+  sha1: sha256:0b016a6865bf0aec264e53cf2394bd9713908f42708f5086eea49c6d8d217457
   url: https://github.com/blacksmith-community/patroni-forge-boshrelease/releases/download/v0.1.0/patroni-forge-0.1.0.tgz
   version: 0.1.0
 - name: bosh-aws-cpi
