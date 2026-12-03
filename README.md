@@ -22,6 +22,7 @@ Blacksmith is an on-demand service broker that uses BOSH to provision dedicated 
   - Valkey key-value stores (with persistence and TLS)
   - Redis key-value stores (deprecated — use Valkey for new service instances)
   - MySQL 8.4 on Percona XtraDB Cluster (standalone or 3-node Galera)
+  - PostgreSQL 18 with Patroni (standalone or 3-node failover cluster, with backups)
   - MariaDB databases
   - Kubernetes clusters
 - **Security Features**: TLS support, credential management, and role-based access control
@@ -99,6 +100,12 @@ Blacksmith provides "forges" that know how to deploy specific data services:
 ### PXC (MySQL)
 - MySQL 8.4 on Percona XtraDB Cluster
 - Standalone, or a 3-node Galera cluster behind 2 proxies
+- TLS with certificates that cover the binding's host names
+
+### Patroni (PostgreSQL)
+- PostgreSQL 18 managed by Patroni, with etcd and HAProxy
+- Standalone, or a 3-node cluster with synchronous replication and automatic failover
+- Backups and WAL archiving to an S3-compatible bucket with pgBackRest
 - TLS with certificates that cover the binding's host names
 
 ### MariaDB
