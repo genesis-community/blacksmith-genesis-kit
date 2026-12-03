@@ -1,0 +1,59 @@
+---
+meta:
+  environment: (( grab genesis.env || params.env ))
+  bosh_env: (( grab genesis.bosh_env || params.bosh_env || params.env ))
+
+  default:
+    patroni_tags:
+    - blacksmith
+    - dedicated
+    - postgresql
+    - patroni
+
+    patroni_plans:
+      standalone:
+        name: standalone
+        description: A dedicated PostgreSQL 18 server, with no replication
+        limit: 7
+        type: standalone
+        vm_type: default
+      cluster:
+        name: cluster
+        description: A 3-node PostgreSQL 18 cluster with automatic failover
+        limit: 5
+        type: cluster
+        vm_type: default
+
+releases:
+- name:    patroni-forge
+  version: 0.1.0
+  url:     https://github.com/blacksmith-community/patroni-forge-boshrelease/releases/download/v0.1.0/patroni-forge-0.1.0.tgz
+
+params:
+  releases:
+  - (( append ))
+  - (( grab releases.patroni-forge ))
+
+instance_groups:
+- name: blacksmith
+  jobs:
+  - release: patroni-forge
+    name:    patroni-blacksmith-plans
+    properties:
+      environment: (( grab meta.environment ))
+      bosh_env: (( grab meta.bosh_env ))
+
+      stemcell_os:      (( grab params.stemcell_os      || "ubuntu-noble" ))
+      stemcell_version: (( grab params.stemcell_version || "latest" ))
+
+      # Backups and WAL archive; without a bucket, instances run without them.
+      pgbackrest:
+        s3: (( grab params.patroni_backup_s3 || ~ ))
+
+      plans: (( grab params.patroni_plans || meta.default.patroni_plans ))
+      service:
+        id:          (( grab params.patroni_service_id          || "patroni" ))
+        name:        (( grab params.patroni_service_name        || params.patroni_service_id || "patroni" ))
+        description: (( grab params.patroni_service_description || "A dedicated PostgreSQL 18 instance, managed by Patroni, deployed on-demand" ))
+        tags:        (( grab params.patroni_service_tags        || meta.default.patroni_tags ))
+        limit:       (( grab params.patroni_service_limit       || 0 ))
