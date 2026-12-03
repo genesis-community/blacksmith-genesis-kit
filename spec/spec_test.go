@@ -90,4 +90,22 @@ var _ = Describe("Blacksmith Kit", func() {
 			CPI:         "aws",
 		})
 	})
+
+	Describe("patroni forge", func() {
+		Test(Environment{
+			Name:        "patroni",
+			CloudConfig: "aws",
+			CPI:         "aws",
+		})
+		Test(Environment{
+			Name:        "resolutepatroni",
+			CloudConfig: "aws",
+			CPI:         "aws",
+		})
+		Test(Environment{
+			Name:        "patronibackup",
+			CloudConfig: "aws",
+			CPI:         "aws",
+		})
+	})
 })
