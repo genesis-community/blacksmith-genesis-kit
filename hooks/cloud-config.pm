@@ -355,6 +355,17 @@ sub perform {
         ),
       ],
       'disk_types' => [
+        # The postgresql forge release asks for this bare disk_type name when
+        # a plan sets no disk_type (`plan["disk_type"] || 'default'`), and its
+        # cluster plan passes it on as persistent_disk_type. Provided as a raw
+        # cloud-config entry, like the default vm_type above, so it bypasses
+        # env-namespaced naming and resolves without a hand-uploaded
+        # supplemental cloud config. Sized and typed like the blacksmith one.
+        {
+          name => 'default',
+          disk_size => $self->for_scale({ dev => 16384, prod => 65536 }, 16384),
+          cloud_properties => scalar($self->_cloud_properties_for_iaas(%{$self->_blacksmith_disk_iaas})),
+        },
         $self->disk_type_definition('blacksmith',
           common => {
             disk_size => $self->for_scale({
@@ -362,27 +373,7 @@ sub perform {
                 prod => 65536, # 64 GB in MB
               }, 16384),
           },
-          cloud_properties_for_iaas => {
-            openstack => {
-              'type' => 'storage_premium_perf6',
-            },
-            aws => {
-              'type' => 'gp3',
-              'encrypted' => $self->TRUE,
-            },
-            azure => {
-              'storage_account_type' => 'Premium_LRS',
-            },
-            google => {
-              'type' => 'pd-ssd',
-            },
-            vsphere => {},
-            stackit => {},
-            pve => {
-              'storage'     => $self->_pve_cpi_setting('pve_disk_storage', 'disk_storage', 'local-lvm'),
-              'disk_format' => scalar($self->env->lookup('bosh-configs.cpi.pve_disk_format', 'raw')),
-            },
-          },
+          cloud_properties_for_iaas => $self->_blacksmith_disk_iaas,
         ),
         # PostgreSQL Disk Types
         $self->disk_type_definition('postgres-small',
@@ -457,6 +448,36 @@ sub perform {
 	return 1;
 
 }
+
+
+# _blacksmith_disk_iaas - per-IaaS cloud properties of the blacksmith disk type {{{
+# Shared by the blacksmith disk_type and the raw default one, so the two stay
+# sized and typed alike.
+sub _blacksmith_disk_iaas {
+  my ($self) = @_;
+  return {
+    openstack => {
+      'type' => 'storage_premium_perf6',
+    },
+    aws => {
+      'type' => 'gp3',
+      'encrypted' => $self->TRUE,
+    },
+    azure => {
+      'storage_account_type' => 'Premium_LRS',
+    },
+    google => {
+      'type' => 'pd-ssd',
+    },
+    vsphere => {},
+    stackit => {},
+    pve => {
+      'storage'     => $self->_pve_cpi_setting('pve_disk_storage', 'disk_storage', 'local-lvm'),
+      'disk_format' => scalar($self->env->lookup('bosh-configs.cpi.pve_disk_format', 'raw')),
+    },
+  };
+}
+# }}}
 
 
 # _forge_features - the forge features that are on {{{

@@ -186,4 +186,29 @@ for my $cpi (qw(openstack aws azure google vsphere stackit pve)) {
 }
 $iaas = 'pve';
 
+# Forge plans that name no disk type ask for a bare default one (the
+# postgresql cluster plan does), so a raw default disk_type must sit beside
+# the default vm_type whenever a forge feature is on, sized like blacksmith.
+for my $forge (qw(valkey redis rabbitmq postgresql mariadb kubernetes)) {
+	$iaas = 'pve';
+	my $cc = run_hook($forge => 1);
+	my $disk = by_name($cc->{disk_types}, 'default');
+	ok($disk, "$forge: the bare default disk_type is present") or next;
+	is($disk->{disk_size}, 16384, "$forge: default disk_type is 16384 MB on dev scale");
+	is($disk->{cloud_properties}{storage}, 'local-lvm', "$forge: default disk_type uses the PVE disk storage");
+}
+for my $cpi (qw(openstack aws azure google vsphere stackit pve)) {
+	$iaas = $cpi;
+	my $disk = by_name(run_hook(valkey => 1)->{disk_types}, 'default');
+	ok($disk && ref $disk->{cloud_properties} eq 'HASH', "default disk_type carries cloud properties on $cpi");
+}
+$iaas = 'pve';
+{
+	my $cc = run_hook(postgresql => 1);
+	my $bs = by_name($cc->{disk_types}, 'blacksmith');
+	my $def = by_name($cc->{disk_types}, 'default');
+	is(scalar(grep { $_->{name} eq 'default' } @{$cc->{disk_types}}), 1, 'default disk_type appears once');
+	ok($bs, 'the blacksmith disk_type is still present');
+}
+
 done_testing;
