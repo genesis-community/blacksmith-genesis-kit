@@ -28,8 +28,8 @@ sub perform {
   my $iaas = $self->env->iaas;
   my $config = $self->build_cloud_config({
       'azs' => [
-        # The valkey-forge (and other) release job plans hardcode a bare
-        # "z1" az default (`meta.azs || [z1]`). Live directors only define
+        # The valkey, redis, rabbitmq, and postgresql forge release job
+        # plans hardcode a bare "z1" az default (`meta.azs || [z1]`). Live directors only define
         # env-namespaced azs (eg <env>-z1/-z2/-z3) via the director's own
         # config, never a plain "z1" - so the default plan can't resolve
         # without this. Provided as a raw entry, bypassing az naming
@@ -87,7 +87,7 @@ sub perform {
             }
 					}
         ),
-        # The valkey, redis, and rabbitmq forge releases hardcode a bare
+        # The valkey, redis, rabbitmq, and postgresql forge releases hardcode a bare
         # <forge>-service network name as the default in their plan templates
         # (eg `meta.net || "valkey-service"`), so each must exist unprefixed
         # for the default plans to resolve without a manually uploaded
@@ -466,7 +466,7 @@ sub perform {
 sub _forge_features {
 	my ($self) = @_;
 	my @on;
-	foreach my $feature (qw(valkey redis rabbitmq)) {
+	foreach my $feature (qw(valkey redis rabbitmq postgresql)) {
 		push @on, $feature if $self->want_feature($feature);
 	}
 	return @on;
