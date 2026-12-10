@@ -13,6 +13,11 @@ meta:
         limit:       7
         type:        cluster
         nodes:       3
+        # The plan template defaults to azs [z1, z2, z3], but the
+        # kit-generated kubernetes-service network only defines the bare z1
+        # az. Pin the plan to z1 so it matches the network the broker
+        # actually provides.
+        azs:         [z1]
 
 releases:
   - name:    kubernetes-forge
