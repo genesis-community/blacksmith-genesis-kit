@@ -28,7 +28,7 @@ sub perform {
   my $iaas = $self->env->iaas;
   my $config = $self->build_cloud_config({
       'azs' => [
-        # The valkey, redis, rabbitmq, and postgresql forge release job
+        # The valkey, redis, rabbitmq, postgresql, mariadb, and kubernetes forge release job
         # plans hardcode a bare "z1" az default (`meta.azs || [z1]`). Live directors only define
         # env-namespaced azs (eg <env>-z1/-z2/-z3) via the director's own
         # config, never a plain "z1" - so the default plan can't resolve
@@ -87,7 +87,7 @@ sub perform {
             }
 					}
         ),
-        # The valkey, redis, rabbitmq, and postgresql forge releases hardcode a bare
+        # The valkey, redis, rabbitmq, postgresql, mariadb, and kubernetes forge releases hardcode a bare
         # <forge>-service network name as the default in their plan templates
         # (eg `meta.net || "valkey-service"`), so each must exist unprefixed
         # for the default plans to resolve without a manually uploaded
@@ -95,7 +95,7 @@ sub perform {
         $self->_forge_service_networks,
       ],
       'vm_types' => [
-        # The valkey/redis/rabbitmq/postgresql forge releases all hardcode
+        # The valkey/redis/rabbitmq/postgresql/mariadb/kubernetes forge releases all hardcode
         # this bare vm_type name as their default plan's sizing (see each
         # forge's *-blacksmith-plans job templates). Provided as a raw
         # cloud-config entry (bypassing vm_type_definition's automatic
@@ -466,7 +466,7 @@ sub perform {
 sub _forge_features {
 	my ($self) = @_;
 	my @on;
-	foreach my $feature (qw(valkey redis rabbitmq postgresql)) {
+	foreach my $feature (qw(valkey redis rabbitmq postgresql mariadb kubernetes)) {
 		push @on, $feature if $self->want_feature($feature);
 	}
 	return @on;

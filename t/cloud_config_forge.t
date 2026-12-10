@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
 # Coverage for the forge pieces of the cloud-config hook. The hook builds a
 # network for each forge feature that is on (valkey-service, redis-service,
-# rabbitmq-service, postgresql-service), and two forge vm_types, default and small. The test
-# stubs the Genesis helpers the hook calls, runs perform, and inspects the
+# rabbitmq-service, postgresql-service, mariadb-service, kubernetes-service),
+# and two forge vm_types, default and small. The test stubs the Genesis helpers the hook calls, runs perform, and inspects the
 # cloud config it hands to build_cloud_config.
 #
 # Needs the real genesis Perl library on GENESIS_LIB or ~/.genesis/lib.
@@ -132,6 +132,19 @@ sub by_name { my ($list, $name) = @_; (grep { $_->{name} eq $name } @$list)[0] }
 	ok(!by_name($cc->{networks}, 'postgresql-service'), 'no postgresql feature, no postgresql-service network');
 	$cc = run_hook(mariadb => 1);
 	ok(!by_name($cc->{networks}, 'postgresql-service'), 'another forge alone does not add postgresql-service');
+}
+
+# MariaDB and Kubernetes get the same network, and only when their feature is on.
+for my $forge (qw(mariadb kubernetes)) {
+	my $cc = run_hook($forge => 1);
+	is_deeply([map { $_->{name} } @{$cc->{networks}}], ['blacksmith', "$forge-service"], "$forge alone");
+	is_deeply([map { $_->{name} } @{$cc->{azs}}], ['z1'], "$forge alone defines the z1 az its network uses");
+	my $c = $network_calls[1];
+	is($c->{name_prefix}, '', "$forge-service has an empty name prefix");
+	is($cc->{networks}[1]{subnets}[0]{az}, 'z1', "$forge-service subnet az is the bare z1");
+
+	$cc = run_hook(valkey => 1, redis => 1);
+	ok(!by_name($cc->{networks}, "$forge-service"), "no $forge feature, no $forge-service network");
 }
 
 # The small vm_type sits beside default, with PVE defaults and overrides.
