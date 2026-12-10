@@ -19,6 +19,11 @@ meta:
         limit: 4
         type: cluster
         vm_type: default
+        # The cluster plan template defaults to azs [z1, z2], but the
+        # kit-generated postgresql-service network only defines the bare z1
+        # az (standalone uses z1 and works). Pin the cluster plan to z1 so it
+        # matches the network the broker actually provides.
+        azs: [z1]
 
 releases:
 - name:    postgresql-forge
