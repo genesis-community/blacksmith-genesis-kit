@@ -44,6 +44,9 @@ instance_groups:
   - release: postgresql-forge
     name:    postgresql-blacksmith-plans
     properties:
+      stemcell_os:      (( grab params.stemcell_os      || "ubuntu-noble" ))
+      stemcell_version: (( grab params.stemcell_version || "latest" ))
+
       plans: (( grab params.postgresql_plans || meta.default.postgresql_plans ))
       service:
         id:          (( grab params.postgresql_service_id          || "postgresql" ))
