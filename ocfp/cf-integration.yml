@@ -1,9 +1,10 @@
 ---
 # The broker's connection to the CF API. The CA defaults to empty, which is
 # right when haproxy presents a publicly trusted certificate. Set
-# params.cf_cacert to a PEM bundle for a private CA, or enable the
-# cf-haproxy-ca feature to read the cf kit's self-signed haproxy CA from
-# that deployment's vault path.
+# params.cf_cacert to a PEM bundle for a private CA. When the CF deployment
+# records self-signed: true in its exodus data, the kit enables the
+# cf-haproxy-ca feature by itself to read the cf kit's self-signed haproxy CA
+# from that deployment's vault path; the feature may also be named.
 instance_groups:
   - name: blacksmith
     jobs:
