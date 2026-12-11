@@ -27,9 +27,9 @@ meta:
 
 releases:
 - name:    postgresql-forge
-  version: 0.4.0
-  url:     https://github.com/blacksmith-community/postgresql-forge-boshrelease/releases/download/v0.4.0/postgresql-forge-0.4.0.tgz
-  sha1:    81d5b2d0b864a02cf4f519d6029ad74503391bf5
+  version: 0.4.1
+  url:     https://github.com/blacksmith-community/postgresql-forge-boshrelease/releases/download/v0.4.1/postgresql-forge-0.4.1.tgz
+  sha1:    1a807841ef55fd816f933176b68ae338d100bfb7
 
 params:
   releases:
