@@ -1,4 +1,4 @@
-package Genesis::Hook::Addon::Blacksmith::Register v1.6.4;
+package Genesis::Hook::Addon::Blacksmith::Register v1.6.5;
 
 use v5.20;
 use warnings;
