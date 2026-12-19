@@ -1,4 +1,4 @@
-package Genesis::Hook::CloudConfig::Blacksmith v1.6.4;
+package Genesis::Hook::CloudConfig::Blacksmith v1.6.5;
 
 use v5.20;
 use warnings; # Genesis min perl version is 5.20
@@ -28,8 +28,8 @@ sub perform {
   my $iaas = $self->env->iaas;
   my $config = $self->build_cloud_config({
       'azs' => [
-        # The valkey-forge (and other) release job plans hardcode a bare
-        # "z1" az default (`meta.azs || [z1]`). Live directors only define
+        # The valkey, redis, rabbitmq, postgresql, mariadb, and kubernetes forge release job
+        # plans hardcode a bare "z1" az default (`meta.azs || [z1]`). Live directors only define
         # env-namespaced azs (eg <env>-z1/-z2/-z3) via the director's own
         # config, never a plain "z1" - so the default plan can't resolve
         # without this. Provided as a raw entry, bypassing az naming
@@ -87,7 +87,8 @@ sub perform {
             }
 					}
         ),
-        # The valkey, redis, rabbitmq, pxc, and patroni forge releases hardcode a bare
+        # The valkey, redis, rabbitmq, postgresql, mariadb, kubernetes, pxc, and
+        # patroni forge releases hardcode a bare
         # <forge>-service network name as the default in their plan templates
         # (eg `meta.net || "valkey-service"`), so each must exist unprefixed
         # for the default plans to resolve without a manually uploaded
@@ -95,7 +96,7 @@ sub perform {
         $self->_forge_service_networks,
       ],
       'vm_types' => [
-        # The valkey/redis/rabbitmq/postgresql forge releases all hardcode
+        # The valkey/redis/rabbitmq/postgresql/mariadb/kubernetes forge releases all hardcode
         # this bare vm_type name as their default plan's sizing (see each
         # forge's *-blacksmith-plans job templates). Provided as a raw
         # cloud-config entry (bypassing vm_type_definition's automatic
@@ -355,6 +356,17 @@ sub perform {
         ),
       ],
       'disk_types' => [
+        # The postgresql forge release asks for this bare disk_type name when
+        # a plan sets no disk_type (`plan["disk_type"] || 'default'`), and its
+        # cluster plan passes it on as persistent_disk_type. Provided as a raw
+        # cloud-config entry, like the default vm_type above, so it bypasses
+        # env-namespaced naming and resolves without a hand-uploaded
+        # supplemental cloud config. Sized and typed like the blacksmith one.
+        {
+          name => 'default',
+          disk_size => $self->for_scale({ dev => 16384, prod => 65536 }, 16384),
+          cloud_properties => scalar($self->_cloud_properties_for_iaas(%{$self->_blacksmith_disk_iaas})),
+        },
         $self->disk_type_definition('blacksmith',
           common => {
             disk_size => $self->for_scale({
@@ -362,27 +374,7 @@ sub perform {
                 prod => 65536, # 64 GB in MB
               }, 16384),
           },
-          cloud_properties_for_iaas => {
-            openstack => {
-              'type' => 'storage_premium_perf6',
-            },
-            aws => {
-              'type' => 'gp3',
-              'encrypted' => $self->TRUE,
-            },
-            azure => {
-              'storage_account_type' => 'Premium_LRS',
-            },
-            google => {
-              'type' => 'pd-ssd',
-            },
-            vsphere => {},
-            stackit => {},
-            pve => {
-              'storage'     => $self->_pve_cpi_setting('pve_disk_storage', 'disk_storage', 'local-lvm'),
-              'disk_format' => scalar($self->env->lookup('bosh-configs.cpi.pve_disk_format', 'raw')),
-            },
-          },
+          cloud_properties_for_iaas => $self->_blacksmith_disk_iaas,
         ),
         # PostgreSQL Disk Types
         $self->disk_type_definition('postgres-small',
@@ -459,6 +451,36 @@ sub perform {
 }
 
 
+# _blacksmith_disk_iaas - per-IaaS cloud properties of the blacksmith disk type {{{
+# Shared by the blacksmith disk_type and the raw default one, so the two stay
+# sized and typed alike.
+sub _blacksmith_disk_iaas {
+  my ($self) = @_;
+  return {
+    openstack => {
+      'type' => 'storage_premium_perf6',
+    },
+    aws => {
+      'type' => 'gp3',
+      'encrypted' => $self->TRUE,
+    },
+    azure => {
+      'storage_account_type' => 'Premium_LRS',
+    },
+    google => {
+      'type' => 'pd-ssd',
+    },
+    vsphere => {},
+    stackit => {},
+    pve => {
+      'storage'     => $self->_pve_cpi_setting('pve_disk_storage', 'disk_storage', 'local-lvm'),
+      'disk_format' => scalar($self->env->lookup('bosh-configs.cpi.pve_disk_format', 'raw')),
+    },
+  };
+}
+# }}}
+
+
 # _forge_features - the forge features that are on {{{
 # Plain foreach with a lexical, never map or grep over a literal list: those
 # alias $_ to read-only constants, and Genesis code that assigns to $_ (as
@@ -466,7 +488,7 @@ sub perform {
 sub _forge_features {
 	my ($self) = @_;
 	my @on;
-	foreach my $feature (qw(valkey redis rabbitmq pxc patroni)) {
+	foreach my $feature (qw(valkey redis rabbitmq postgresql mariadb kubernetes pxc patroni)) {
 		push @on, $feature if $self->want_feature($feature);
 	}
 	return @on;

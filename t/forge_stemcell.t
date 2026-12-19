@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Coverage for the forge manifests (manifests/forges/{valkey,redis,rabbitmq}.yml).
+# Coverage for the forge manifests (manifests/forges/{valkey,redis,rabbitmq,postgresql}.yml).
 # Each forge's plans job receives the broker's stemcell os and version as the
 # stemcell_os and stemcell_version job properties, the version stays a quoted
 # string, and an environment's plan overrides (vm_type, masters, replicas,
@@ -21,6 +21,7 @@ my %job = (
 	valkey   => 'valkey-blacksmith-plans',
 	redis    => 'redis-blacksmith-plans',
 	rabbitmq => 'rabbitmq-blacksmith-plans',
+	postgresql => 'postgresql-blacksmith-plans',
 );
 
 # merge - merge a forge manifest with an environment snippet, return the
@@ -41,7 +42,7 @@ sub merge {
 	return ($j->{properties}, $text);
 }
 
-for my $forge (qw(valkey redis rabbitmq)) {
+for my $forge (qw(valkey redis rabbitmq postgresql)) {
 	# Nothing set: the defaults, with the version kept as a string.
 	my ($p, $text) = merge($forge, "params: {}\n");
 	is($p->{stemcell_os}, 'ubuntu-noble', "$forge: stemcell_os defaults to ubuntu-noble");
@@ -81,8 +82,12 @@ for my $forge (qw(redis rabbitmq)) {
 			standalone => { name => 'standalone', limit => 7, type => 'standalone', vm_type => 'small' },
 			cluster    => { name => 'cluster', limit => 2, type => 'cluster', vm_type => 'small', instances => 3, azs => ['z1'] },
 		},
+		postgresql => {
+			standalone => { name => 'standalone', limit => 7, type => 'standalone', vm_type => 'small' },
+			cluster    => { name => 'cluster', limit => 2, type => 'cluster', vm_type => 'small' },
+		},
 	);
-	for my $forge (qw(valkey redis rabbitmq)) {
+	for my $forge (qw(valkey redis rabbitmq postgresql)) {
 		my $env = "params:\n  ${forge}_plans: " . JSON::PP->new->canonical->encode($plans{$forge}) . "\n";
 		my ($p) = merge($forge, $env);
 		is_deeply($p->{plans}, $plans{$forge}, "$forge: the env's plans reach the job unchanged");

@@ -1,8 +1,9 @@
 #!/usr/bin/env perl
 # Coverage for the forge pieces of the cloud-config hook. The hook builds a
 # network for each forge feature that is on (valkey-service, redis-service,
-# rabbitmq-service, pxc-service, patroni-service), and two forge vm_types, default and small. The test
-# stubs the Genesis helpers the hook calls, runs perform, and inspects the
+# rabbitmq-service, postgresql-service, mariadb-service, kubernetes-service,
+# pxc-service, patroni-service), and two forge vm_types, default and small.
+# The test stubs the Genesis helpers the hook calls, runs perform, and inspects the
 # cloud config it hands to build_cloud_config.
 #
 # Needs the real genesis Perl library on GENESIS_LIB or ~/.genesis/lib.
@@ -135,6 +136,36 @@ sub by_name { my ($list, $name) = @_; (grep { $_->{name} eq $name } @$list)[0] }
 	is($c->{name_prefix}, '', 'patroni-service has an empty name prefix');
 }
 
+# PostgreSQL gets the same network, and only when its feature is on.
+{
+	my $cc = run_hook(postgresql => 1);
+	is_deeply([map { $_->{name} } @{$cc->{networks}}], ['blacksmith', 'postgresql-service'], 'postgresql alone');
+	is_deeply([map { $_->{name} } @{$cc->{azs}}], ['z1'], 'postgresql alone defines the z1 az its network uses');
+	my $c = $network_calls[1];
+	is($c->{strategy}, 'ocfp', 'postgresql-service uses the ocfp strategy');
+	is($c->{name_prefix}, '', 'postgresql-service has an empty name prefix');
+	is_deeply($c->{dynamic_subnets}{subnets}, ['ocfp-1'], 'postgresql-service reads subnet ocfp-1');
+	is($cc->{networks}[1]{subnets}[0]{az}, 'z1', 'postgresql-service subnet az is the bare z1');
+
+	$cc = run_hook(valkey => 1, redis => 1);
+	ok(!by_name($cc->{networks}, 'postgresql-service'), 'no postgresql feature, no postgresql-service network');
+	$cc = run_hook(mariadb => 1);
+	ok(!by_name($cc->{networks}, 'postgresql-service'), 'another forge alone does not add postgresql-service');
+}
+
+# MariaDB and Kubernetes get the same network, and only when their feature is on.
+for my $forge (qw(mariadb kubernetes)) {
+	my $cc = run_hook($forge => 1);
+	is_deeply([map { $_->{name} } @{$cc->{networks}}], ['blacksmith', "$forge-service"], "$forge alone");
+	is_deeply([map { $_->{name} } @{$cc->{azs}}], ['z1'], "$forge alone defines the z1 az its network uses");
+	my $c = $network_calls[1];
+	is($c->{name_prefix}, '', "$forge-service has an empty name prefix");
+	is($cc->{networks}[1]{subnets}[0]{az}, 'z1', "$forge-service subnet az is the bare z1");
+
+	$cc = run_hook(valkey => 1, redis => 1);
+	ok(!by_name($cc->{networks}, "$forge-service"), "no $forge feature, no $forge-service network");
+}
+
 # The small vm_type sits beside default, with PVE defaults and overrides.
 {
 	%lookups = ();
@@ -173,5 +204,30 @@ for my $cpi (qw(openstack aws azure google vsphere stackit pve)) {
 		"small has cloud properties on $cpi");
 }
 $iaas = 'pve';
+
+# Forge plans that name no disk type ask for a bare default one (the
+# postgresql cluster plan does), so a raw default disk_type must sit beside
+# the default vm_type whenever a forge feature is on, sized like blacksmith.
+for my $forge (qw(valkey redis rabbitmq postgresql mariadb kubernetes)) {
+	$iaas = 'pve';
+	my $cc = run_hook($forge => 1);
+	my $disk = by_name($cc->{disk_types}, 'default');
+	ok($disk, "$forge: the bare default disk_type is present") or next;
+	is($disk->{disk_size}, 16384, "$forge: default disk_type is 16384 MB on dev scale");
+	is($disk->{cloud_properties}{storage}, 'local-lvm', "$forge: default disk_type uses the PVE disk storage");
+}
+for my $cpi (qw(openstack aws azure google vsphere stackit pve)) {
+	$iaas = $cpi;
+	my $disk = by_name(run_hook(valkey => 1)->{disk_types}, 'default');
+	ok($disk && ref $disk->{cloud_properties} eq 'HASH', "default disk_type carries cloud properties on $cpi");
+}
+$iaas = 'pve';
+{
+	my $cc = run_hook(postgresql => 1);
+	my $bs = by_name($cc->{disk_types}, 'blacksmith');
+	my $def = by_name($cc->{disk_types}, 'default');
+	is(scalar(grep { $_->{name} eq 'default' } @{$cc->{disk_types}}), 1, 'default disk_type appears once');
+	ok($bs, 'the blacksmith disk_type is still present');
+}
 
 done_testing;

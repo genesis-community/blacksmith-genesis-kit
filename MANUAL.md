@@ -883,24 +883,33 @@ Blacksmith uses "forges" to deploy different types of services. You can activate
   - `cf_cacert` - The PEM encoded CA certificate that signs the CF haproxy
     (or router) certificate, so the broker can verify the CF API. It defaults
     to empty, which is right when the certificate is publicly trusted. When
-    the CF deployment uses the cf kit's `self-signed` feature, enable the
-    `cf-haproxy-ca` feature below instead of pasting the CA here.
+    the CF deployment uses the cf kit's `self-signed` feature, the kit hands
+    the broker that CA by itself, as the `cf-haproxy-ca` feature below
+    describes, so there is no need to paste the CA here.
 
   - `cf_skip_ssl_validation` - Set to `true` to have the broker skip TLS
     verification of the CF API. Prefer `cf_cacert`; this is for development
     only. Defaults to `false`.
 
 - `cf-haproxy-ca` - Hands the broker the CF deployment's self-signed haproxy
-  CA, so it can verify the CF API that `cf-integration` points it at. Enable
-  it only for environments whose CF terminates TLS on haproxy with the cf
-  kit's `self-signed` feature; nothing is added to the manifest otherwise.
+  CA, so it can verify the CF API that `cf-integration` points it at. The
+  kit turns this feature on by itself when `cf-integration` is active and the
+  exodus record of the `<env>-cf` deployment says `self-signed: true`, which
+  is what the cf kit records when it generates the haproxy CA, so an
+  environment file does not need to list it. We can still name the feature
+  explicitly, and then the deploy stops with a clear message when the CF
+  exodus record is missing, as described below. When the exodus record is
+  missing, unreadable, or says the haproxy certificate is not self-signed, or
+  when it has no `vault_base`, the kit adds nothing to the manifest and does
+  not fail, so an environment without Cloud Foundry still deploys.
   Genesis keeps that CA in vault, under the `vault_base` the CF deployment
   records in its exodus data, as `haproxy_ca:certificate`, so the kit reads
   `vault_base` from the exodus record of the `<env>-cf` deployment and
   renders a vault reference to it; Genesis then entombs the value into this
-  deployment's CredHub at deploy time. The deploy stops with a clear message
-  when that exodus record or its `vault_base` is missing, which means the
-  Cloud Foundry has not been deployed yet. Requires `cf-integration`, or
+  deployment's CredHub at deploy time. When the feature is named in the
+  environment file, the deploy stops with a clear message when that exodus
+  record or its `vault_base` is missing, which means the Cloud Foundry has not
+  been deployed yet. Requires `cf-integration`, or
   `ocfp`, which implies it. To supply a PEM bundle instead, set `cf_cacert`;
   it wins over the vault reference.
 

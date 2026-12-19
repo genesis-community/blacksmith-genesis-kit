@@ -1,5 +1,55 @@
 # Changelog
 
+## v1.6.5
+
+This release puts the PostgreSQL forge's plans on ubuntu-noble. The kit now passes its stemcell settings to the forge and pins postgresql-forge 0.4.1, so a new PostgreSQL instance no longer asks the director for an ubuntu-bionic stemcell. The release also adds the forge networks, zones, and disk type that several forges expected to find in the cloud config, and it fixes a handful of addon and manual defects.
+
+### Upgrading
+
+- **PostgreSQL forge 0.4.1 on ubuntu-noble**
+
+  The kit now pins postgresql-forge 0.4.1 and passes `stemcell_os` and `stemcell_version` to its plans job. Both come from the environment's `params:` section and default to `ubuntu-noble` and `latest`, the same defaults the valkey forge uses. Forge 0.4.0 hardcoded `ubuntu-bionic` in its plan templates, so a provision failed on a director that holds no bionic stemcell. We don't have to touch an environment file to pick this up, but the director needs a noble stemcell before the next PostgreSQL provision. An environment that sets `stemcell_os` gets that value in its PostgreSQL plans as well. Instances that already run keep their stemcell until they're updated.
+
+- **Genesis 3.2.0 is the minimum**
+
+  The kit now declares `genesis_version_min: 3.2.0`. The hooks already refused to run on anything older, so an older Genesis used to pass the kit check and then fail partway through a deploy. A packaged 3.2.0 release candidate sorts below 3.2.0 and now fails the kit check too.
+
+- **The cf-haproxy-ca feature can turn itself on**
+
+  When cf-integration is active and the CF deployment's exodus data records `self-signed: true` with a `vault_base`, the kit adds the cf-haproxy-ca feature without our naming it in the environment file. A deploy can therefore show the CF haproxy CA appearing in the broker's CF settings. An environment without CF, or without that exodus key, deploys as before.
+
+### Bug fixes
+
+- **Forge networks, zones, and a default disk type in the cloud config**
+
+  The supplemental cloud config now builds the bare `postgresql-service`, `mariadb-service`, and `kubernetes-service` networks, each with a `z1` zone, alongside the existing valkey, redis, and rabbitmq networks. It also adds a bare `default` disk type beside the `default` VM type. Before this, a provision of those forges failed with an unknown network or disk type. The PostgreSQL and Kubernetes cluster plans are pinned to `z1`, which matches the network the broker provides, as the valkey cluster plan already was.
+
+- **The shareable parameter works under ocfp**
+
+  The manual names the parameter `shareable`, but the ocfp overlay read `blacksmith_sharable`, so the documented setting did nothing. The overlay now reads `shareable` first and keeps `blacksmith_sharable` as a fallback.
+
+- **The PVE stemcell pin reaches the manifest**
+
+  Under the ocfp feature the blueprint now loads `ocfp/<iaas>/stemcell.yml` when the kit ships one. Today only PVE has that file, and it pins the environment to ubuntu-noble. The resolute feature still overrides it.
+
+- **The boss addon connects**
+
+  The boss addon exported `BOSS_*` variables, but boss reads `BLACKSMITH_URL`, `BLACKSMITH_USERNAME`, and `BLACKSMITH_PASSWORD`. The addon now exports the names boss reads, so `genesis <env> do boss` reaches the broker.
+
+- **The register addon uses its CF environment argument**
+
+  The register addon advertised an optional CF environment name and then ignored it. The argument now names the CF environment, and without one the addon uses the environment's own name.
+
+- **The rabbitmq-autoscale forge reads the CF exodus data**
+
+  The forge built its CF path from the secrets mount, so its lookups of the CF system domain and credentials missed. It now builds the path from the exodus mount, as the rest of the kit does.
+
+### Documentation
+
+- **Defaults and addon calls in the manual**
+
+  The manual now gives `ubuntu-noble` and `latest` as the stemcell defaults, writes addon calls in the `genesis <env> do <addon>` form, puts the curl path before its options, and explains that the register addon syncs the services CA only when a TLS feature is on. The plugins guide follows the task ID that an update returns, and the stray `hooks/new.pm.wip` draft is gone.
+
 ## v1.6.4
 
 This release moves the Blacksmith BOSH release to 2.7.2, which brings the broker to v1.8.2. Operators get a navigation rail, phone layouts, a clearer Activity view, and a Run command screen that explains root and sudo. The manual also gains a section on running a command as root.

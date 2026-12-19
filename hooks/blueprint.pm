@@ -1,4 +1,4 @@
-package Genesis::Hook::Blueprint::Blacksmith v1.6.4;
+package Genesis::Hook::Blueprint::Blacksmith v1.6.5;
 
 use v5.20; # Genesis min perl version is 5.20
 use warnings;
@@ -441,9 +441,10 @@ sub apply_post_processing {
 	my $cleanup = $self->credhub_cleanup_state;
 	$self->add_files($cleanup->{file}) if $cleanup->{file};
 
-	# Hand the broker the CF deployment's self-signed haproxy CA. Only
-	# environments that name the feature get it.
-	if ($self->want_feature("cf-haproxy-ca")) {
+	# Hand the broker the CF deployment's self-signed haproxy CA. An
+	# environment gets it when it names the feature, or when the CF
+	# deployment's exodus record says its haproxy is self-signed.
+	if ($self->want_feature("cf-haproxy-ca") || $self->_cf_haproxy_self_signed) {
 		$self->add_files($self->_generate_cf_haproxy_ca_overlay());
 	}
 
@@ -528,6 +529,36 @@ sub credhub_cleanup_state {
 		"redeploy as well. Add skip-credhub-cleanup to the features to turn this warning off.",
 		$env->exodus_mount, $slug, join(', ', map {"#C{$_}"} @missing)
 	)};
+}
+
+# }}}
+
+# _cf_haproxy_self_signed - Does the bound CF deployment use a self-signed haproxy CA? {{{1
+#
+# The cf kit exports `self-signed: true` in its exodus data when it generates
+# the haproxy CA (overlay/routing/haproxy-tls.yml), and `false` when the
+# haproxy-provided-cert overlay removes that CA. The key is absent when CF
+# runs without haproxy. The answer only matters when cf-integration gives the
+# broker a CF connection to verify, and it needs the CF deployment's
+# vault_base too, because that is where the CA lives. A missing record, a
+# missing key, or a failed read all mean "no", so an environment without CF
+# still deploys. Naming cf-haproxy-ca bypasses this and keeps its own errors.
+sub _cf_haproxy_self_signed {
+	my ($self) = @_;
+	return $self->{cf_haproxy_self_signed} if defined $self->{cf_haproxy_self_signed};
+
+	return 0 unless $self->want_feature('cf-integration');
+
+	my $env = $self->env;
+	my $slug = $env->name.'/cf';
+	my ($signed, $vault_base) = eval {
+		($env->exodus_lookup('self-signed', undef, $slug),
+		 $env->exodus_lookup('vault_base', undef, $slug));
+	};
+	my $on = !$@
+		&& defined($signed) && !ref($signed) && $signed =~ /^\s*(?:true|yes|1)\s*$/i
+		&& defined($vault_base) && !ref($vault_base) && $vault_base =~ /\S/;
+	return $self->{cf_haproxy_self_signed} = $on ? 1 : 0;
 }
 
 # }}}

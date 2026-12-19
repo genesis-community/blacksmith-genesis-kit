@@ -124,8 +124,8 @@ subtest 'feature off' => sub {
 	ok(index_of('ocfp/cf-integration.yml', @files) >= 0, 'cf-integration overlay is still added');
 	is(index_of($overlay, @files), -1, 'cf-haproxy-ca overlay is not added');
 	is(scalar(grep { /haproxy/ } @files), 0, 'nothing haproxy related reaches the manifest');
-	is(scalar(grep { $_ eq 'lab/cf' } @{ $self->env->{exodus_asked_all} // [] }), 0,
-		'the cf exodus record is not consulted');
+	ok(scalar(grep { $_ eq 'lab/cf' } @{ $self->env->{exodus_asked_all} // [] }),
+		'the cf exodus record is consulted for the self-signed signal');
 };
 
 # --- feature on, cf not deployed yet -----------------------------------------
@@ -144,6 +144,80 @@ subtest 'missing cf exodus record' => sub {
 	);
 	eval { rendered_files($self) };
 	like($@, qr/vault_base/, 'bails when the exodus record has no vault_base');
+};
+
+# --- feature auto-enabled from the cf exodus record --------------------------
+
+my $cf_signed = {
+	'lab/cf' => { 'self-signed' => 'true', vault_base => '/secret/ocfp/cf1/lab/ocf/cf' },
+};
+
+subtest 'auto-enable when cf haproxy is self-signed' => sub {
+	for my $order (
+		[qw/ocfp valkey cf-integration/],
+		[qw/cf-integration external-bosh valkey/],
+	) {
+		my $self = build_self(features => $order, exodus => $cf_signed);
+		eval { $self->validate_blacksmith_features };
+		is($@, '', "validation accepts [@$order] without cf-haproxy-ca");
+
+		my @files = eval { rendered_files($self) };
+		is($@, '', "rendering succeeds for [@$order]");
+		my $ca  = index_of($overlay, @files);
+		my $api = index_of('ocfp/cf-integration.yml', @files);
+		ok($ca >= 0, "cf-haproxy-ca overlay is added by itself for [@$order]");
+		ok($ca > $api, "overlay merges after cf-integration for [@$order]");
+		like(generated_content($self, $overlay),
+			qr{cf_cacert: \(\( vault "secret/ocfp/cf1/lab/ocf/cf/haproxy_ca:certificate" \)\)},
+			"overlay references the haproxy CA under the exodus vault_base for [@$order]");
+	}
+
+	my $self = build_self(
+		features => [qw/ocfp valkey cf-integration cf-haproxy-ca/],
+		exodus   => $cf_signed,
+	);
+	my @files = rendered_files($self);
+	is(scalar(grep { $_ eq $overlay } @files), 1,
+		'naming the feature as well adds the overlay once');
+};
+
+subtest 'no auto-enable without the signal' => sub {
+	my %cases = (
+		'self-signed false'        => { 'lab/cf' => { 'self-signed' => 'false', vault_base => '/secret/x/cf' } },
+		'self-signed empty'        => { 'lab/cf' => { 'self-signed' => '', vault_base => '/secret/x/cf' } },
+		'self-signed key absent'   => { 'lab/cf' => { vault_base => '/secret/x/cf' } },
+		'cf record missing'        => {},
+		'signal without vault_base' => { 'lab/cf' => { 'self-signed' => 'true' } },
+	);
+	for my $case (sort keys %cases) {
+		my $self = build_self(features => [qw/ocfp valkey cf-integration/], exodus => $cases{$case});
+		my @files = eval { rendered_files($self) };
+		is($@, '', "$case: rendering does not bail");
+		is(index_of($overlay, @files), -1, "$case: overlay is not added");
+		ok(index_of('ocfp/cf-integration.yml', @files) >= 0, "$case: cf-integration is still added");
+	}
+};
+
+subtest 'no auto-enable without cf-integration' => sub {
+	my $self = build_self(features => [qw/ocfp valkey/], exodus => $cf_signed);
+	my @files = eval { rendered_files($self) };
+	is($@, '', 'rendering succeeds');
+	is(index_of($overlay, @files), -1, 'overlay is not added');
+	is(scalar(grep { $_ eq 'lab/cf' } @{ $self->env->{exodus_asked_all} // [] }), 0,
+		'the cf exodus record is not consulted');
+};
+
+subtest 'unreadable cf exodus record' => sub {
+	my $self = build_self(features => [qw/ocfp valkey cf-integration/], exodus => $cf_signed);
+	no warnings 'redefine', 'once';
+	my $real = \&MockEnv::exodus_lookup;
+	local *MockEnv::exodus_lookup = sub {
+		die "vault unreachable\n" if ($_[3] // '') eq 'lab/cf';
+		goto &$real;
+	};
+	my @files = eval { rendered_files($self) };
+	is($@, '', 'a failing exodus read does not bail');
+	is(index_of($overlay, @files), -1, 'overlay is not added');
 };
 
 # --- feature without cf-integration -----------------------------------------
