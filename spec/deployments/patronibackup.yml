@@ -1,0 +1,33 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - aws
+  - patroni
+  - broker-tls
+
+genesis:
+  env: patronibackup
+  entomb: false
+
+params:
+  env: patronibackup
+  ip: 10.0.0.16
+  fqdn: blacksmith.testing.example
+  cloud_config: {}
+  aws_region: us-east-1
+  aws_default_sgs: [default]
+  blacksmith_services_network: services
+  patroni_backup_s3:
+    endpoint: s3.example.com
+    bucket: pg-backups
+    key: AKEXAMPLE
+    secret: secret-example
+  patroni_plans:
+    vulnscan:
+      name: vulnscan
+      description: vulnscan's database and roles on a 3-node cluster
+      limit: 2
+      type: cluster
+      users: vulnscan
