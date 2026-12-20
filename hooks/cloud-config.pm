@@ -87,7 +87,8 @@ sub perform {
             }
 					}
         ),
-        # The valkey, redis, rabbitmq, postgresql, mariadb, and kubernetes forge releases hardcode a bare
+        # The valkey, redis, rabbitmq, postgresql, mariadb, kubernetes, pxc, and
+        # patroni forge releases hardcode a bare
         # <forge>-service network name as the default in their plan templates
         # (eg `meta.net || "valkey-service"`), so each must exist unprefixed
         # for the default plans to resolve without a manually uploaded
@@ -487,7 +488,7 @@ sub _blacksmith_disk_iaas {
 sub _forge_features {
 	my ($self) = @_;
 	my @on;
-	foreach my $feature (qw(valkey redis rabbitmq postgresql mariadb kubernetes)) {
+	foreach my $feature (qw(valkey redis rabbitmq postgresql mariadb kubernetes pxc patroni)) {
 		push @on, $feature if $self->want_feature($feature);
 	}
 	return @on;
